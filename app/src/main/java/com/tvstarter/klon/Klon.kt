@@ -5,11 +5,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
 import android.os.UserHandle
+import android.os.UserManager
 
 object Klon {
     const val ACTION_CLONE = "com.tvstarter.klon.CLONE"
@@ -50,6 +52,13 @@ object Klon {
         val comp = bridgeComponent(ctx, action)
         CrashLog.log(ctx, "Geçit: ${comp?.flattenToShortString() ?: "bulunamadı"} ($action $pkg)")
         if (comp != null) intent.component = comp
+        if (action == ACTION_CLONE) {
+            // Klon profili APK'yı bu yollardan okuyup kendine kurar.
+            val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+            intent.putExtra("system", ai.flags and ApplicationInfo.FLAG_SYSTEM != 0)
+            intent.putExtra("apk", ai.sourceDir)
+            intent.putExtra("splits", ai.splitSourceDirs ?: emptyArray())
+        }
         ctx.startActivity(intent)
     }
 
@@ -75,6 +84,11 @@ object Klon {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP
             )
+            for (r in listOf(
+                UserManager.DISALLOW_INSTALL_APPS,
+                UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+                UserManager.DISALLOW_UNINSTALL_APPS
+            )) dpm.clearUserRestriction(admin, r)
             dpm.setProfileName(admin, "Klon")
             dpm.setProfileEnabled(admin)
             CrashLog.log(ctx, "Profil ayarları uygulandı")
