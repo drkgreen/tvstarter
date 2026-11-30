@@ -68,7 +68,8 @@ object Klon {
                 addCategory(Intent.CATEGORY_DEFAULT)
                 addDataScheme("package")
             }
-            dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
+            // Ana profilden gelen istekleri klon profili karşılar (Shelter'daki komut filtreleriyle aynı yön).
+            dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_MANAGED_CAN_ACCESS_PARENT)
             ctx.packageManager.setComponentEnabledSetting(
                 ComponentName(ctx, CloneRequestActivity::class.java),
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
