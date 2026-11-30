@@ -4,7 +4,6 @@ import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.drawable.Drawable
-import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
 import android.widget.Toast
@@ -43,6 +42,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         launcherApps = getSystemService(LauncherApps::class.java)
         launcherApps.registerCallback(callback)
+        // Klon profilinde açıldıysa ayarları (tekrar) uygula; kurulum bildirimi kaçmış olsa bile onarır.
+        if (Klon.isInsideProfile(this)) Klon.enforceProfile(this)
         setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { Root() } } }
     }
 
@@ -104,7 +105,7 @@ class MainActivity : ComponentActivity() {
                         Intent(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE).putExtra(
                             DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME,
                             Klon.admin(this@MainActivity)
-                        )
+                        ).putExtra(DevicePolicyManager.EXTRA_PROVISIONING_SKIP_ENCRYPTION, true)
                     )
                 }
             }) { Text("Klon alanını kur") }
@@ -139,6 +140,15 @@ class MainActivity : ComponentActivity() {
         }
 
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+            if (!Klon.bridgeReady(this@MainActivity)) item {
+                Card(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    Text(
+                        "Klon alanı henüz hazır değil. Uygulama listende rozetli (iş çantalı) " +
+                            "Klon simgesini bir kez aç, sonra buraya dön.",
+                        Modifier.padding(12.dp)
+                    )
+                }
+            }
             item { Text("Klonlananlar", style = MaterialTheme.typography.titleLarge) }
             if (cloned.isEmpty()) {
                 item { Text("Henüz klon yok. Aşağıdan bir uygulama seç.", Modifier.padding(vertical = 8.dp)) }
@@ -184,7 +194,7 @@ class MainActivity : ComponentActivity() {
     private fun send(action: String, pkg: String) {
         try {
             CrashLog.log(this, "Gönderiliyor: $action $pkg")
-            startActivity(Intent(action, Uri.parse("package:$pkg")))
+            Klon.sendToProfile(this, action, pkg)
         } catch (e: Throwable) {
             CrashLog.log(this, "İstek gönderilemedi: $action $pkg", e)
             Toast.makeText(this, "Hata: ${e.javaClass.simpleName}. Hata kaydına bak.", Toast.LENGTH_LONG).show()

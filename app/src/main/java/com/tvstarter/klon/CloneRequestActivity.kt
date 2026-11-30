@@ -14,8 +14,16 @@ class CloneRequestActivity : Activity() {
         try {
         if (pkg != null && pkg != packageName && Klon.isInsideProfile(this)) {
             when (intent.action) {
-                Klon.ACTION_CLONE ->
-                    Klon.dpm(this).installExistingPackage(Klon.admin(this), pkg)
+                Klon.ACTION_CLONE -> {
+                    val dpm = Klon.dpm(this)
+                    val admin = Klon.admin(this)
+                    if (!dpm.installExistingPackage(admin, pkg)) {
+                        // Sistem uygulamaları için yedek yol
+                        dpm.enableSystemApp(admin, pkg)
+                        dpm.setApplicationHidden(admin, pkg, false)
+                    }
+                    CrashLog.log(this, "Klonlandı: $pkg")
+                }
                 Klon.ACTION_REMOVE -> {
                     val pi = PendingIntent.getBroadcast(
                         this, 0,

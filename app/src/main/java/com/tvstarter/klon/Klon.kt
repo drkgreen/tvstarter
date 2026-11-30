@@ -3,7 +3,11 @@ package com.tvstarter.klon
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Process
 import android.os.UserHandle
 
@@ -18,8 +22,63 @@ object Klon {
     /** Bu kopya klon profilinin içinde mi çalışıyor? */
     fun isInsideProfile(ctx: Context) = dpm(ctx).isProfileOwnerApp(ctx.packageName)
 
-    /** Ana profilden bakınca klon profilinin kullanıcı kimliği (yoksa null). */
-    fun workProfile(ctx: Context): UserHandle? =
-        ctx.getSystemService(LauncherApps::class.java).profiles
-            .firstOrNull { it != Process.myUserHandle() }
+    /**
+     * Ana profilden bakınca klon profili: içinde bu uygulamanın da kurulu olduğu ikinci profil.
+     * (Samsung Güvenli Klasör gibi başka profilleri eler.)
+     */
+    fun workProfile(ctx: Context): UserHandle? {
+        val la = ctx.getSystemService(LauncherApps::class.java)
+        return la.profiles.firstOrNull {
+            it != Process.myUserHandle() && la.getActivityList(ctx.packageName, it).isNotEmpty()
+        }
+    }
+
+    fun requestIntent(action: String, pkg: String) =
+        Intent(action, Uri.parse("package:$pkg"))
+
+    /** Klon profiline giden istek çözümlenebiliyor mu? (kurulum tamamlandı mı) */
+    fun bridgeReady(ctx: Context): Boolean = bridgeComponent(ctx, ACTION_CLONE) != null
+
+    private fun bridgeComponent(ctx: Context, action: String): ComponentName? =
+        ctx.packageManager.queryIntentActivities(requestIntent(action, "x"), 0)
+            .firstOrNull { it.activityInfo.packageName != ctx.packageName }
+            ?.let { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+
+    /** İsteği klon profiline gönderir (Shelter'daki gibi çözümlenen geçidi açıkça hedefler). */
+    fun sendToProfile(ctx: Context, action: String, pkg: String) {
+        val intent = requestIntent(action, pkg)
+        val comp = bridgeComponent(ctx, action)
+        CrashLog.log(ctx, "Geçit: ${comp?.flattenToShortString() ?: "bulunamadı"} ($action $pkg)")
+        if (comp != null) intent.component = comp
+        ctx.startActivity(intent)
+    }
+
+    /**
+     * Klon profilinde çalışır (profil sahibi iken): profiller arası izinleri açar ve alıcı ekranı etkinleştirir.
+     * Birden çok kez çağrılması güvenlidir.
+     */
+    fun enforceProfile(ctx: Context) {
+        val dpm = dpm(ctx)
+        val admin = admin(ctx)
+        if (!dpm.isProfileOwnerApp(ctx.packageName)) return
+        try {
+            dpm.clearCrossProfileIntentFilters(admin)
+            val filter = IntentFilter(ACTION_CLONE).apply {
+                addAction(ACTION_REMOVE)
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataScheme("package")
+            }
+            dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
+            ctx.packageManager.setComponentEnabledSetting(
+                ComponentName(ctx, CloneRequestActivity::class.java),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+            dpm.setProfileName(admin, "Klon")
+            dpm.setProfileEnabled(admin)
+            CrashLog.log(ctx, "Profil ayarları uygulandı")
+        } catch (e: Throwable) {
+            CrashLog.log(ctx, "Profil ayarları uygulanamadı", e)
+        }
+    }
 }
