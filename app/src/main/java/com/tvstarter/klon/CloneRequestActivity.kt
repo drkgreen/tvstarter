@@ -10,6 +10,8 @@ class CloneRequestActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pkg = intent.data?.schemeSpecificPart
+        CrashLog.log(this, "Alındı: ${intent.action} $pkg (profil sahibi=${Klon.isInsideProfile(this)})")
+        try {
         if (pkg != null && pkg != packageName && Klon.isInsideProfile(this)) {
             when (intent.action) {
                 Klon.ACTION_CLONE ->
@@ -23,6 +25,9 @@ class CloneRequestActivity : Activity() {
                     packageManager.packageInstaller.uninstall(pkg, pi.intentSender)
                 }
             }
+        }
+        } catch (e: Throwable) {
+            CrashLog.log(this, "Klon isteği başarısız: ${intent.action} $pkg", e)
         }
         finish()
     }

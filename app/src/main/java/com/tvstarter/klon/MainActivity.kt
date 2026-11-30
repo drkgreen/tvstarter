@@ -7,12 +7,14 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -54,13 +56,22 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Root() {
         val t = tick // yeniden hesaplamayı tetikler
-        when {
-            Klon.isInsideProfile(this) -> InsideProfile()
-            else -> {
-                val work = remember(t) { Klon.workProfile(this) }
-                if (work == null) Setup() else Manager(work, t)
+        var showLog by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showLog = true }) { Text("Hata kaydı") }
+            }
+            Box(Modifier.weight(1f)) {
+                when {
+                    Klon.isInsideProfile(this@MainActivity) -> InsideProfile()
+                    else -> {
+                        val work = remember(t) { Klon.workProfile(this@MainActivity) }
+                        if (work == null) Setup() else Manager(work, t)
+                    }
+                }
             }
         }
+        if (showLog) LogDialog { showLog = false }
     }
 
     // ---- Kurulum ekranı (klon alanı yok) ----
@@ -127,14 +138,13 @@ class MainActivity : ComponentActivity() {
             it.pkg !in clonedPkgs && it.label.contains(query, ignoreCase = true)
         }
 
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(16.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
             item { Text("Klonlananlar", style = MaterialTheme.typography.titleLarge) }
             if (cloned.isEmpty()) {
                 item { Text("Henüz klon yok. Aşağıdan bir uygulama seç.", Modifier.padding(vertical = 8.dp)) }
             }
             items(cloned, key = { "c" + it.pkg }) { app ->
-                AppRow(app, "Aç", { launcherApps.startMainActivity(
-                    launcherApps.getActivityList(app.pkg, work).first().componentName, work, null, null) }) {
+                AppRow(app, "Aç", { open(work, app.pkg) }) {
                     TextButton(onClick = { send(Klon.ACTION_REMOVE, app.pkg) }) { Text("Sil") }
                 }
             }
@@ -172,7 +182,55 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun send(action: String, pkg: String) {
-        startActivity(Intent(action, Uri.parse("package:$pkg")))
+        try {
+            CrashLog.log(this, "Gönderiliyor: $action $pkg")
+            startActivity(Intent(action, Uri.parse("package:$pkg")))
+        } catch (e: Throwable) {
+            CrashLog.log(this, "İstek gönderilemedi: $action $pkg", e)
+            Toast.makeText(this, "Hata: ${e.javaClass.simpleName}. Hata kaydına bak.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun open(work: UserHandle, pkg: String) {
+        try {
+            val comp = launcherApps.getActivityList(pkg, work).first().componentName
+            launcherApps.startMainActivity(comp, work, null, null)
+        } catch (e: Throwable) {
+            CrashLog.log(this, "Klon açılamadı: $pkg", e)
+            Toast.makeText(this, "Hata: ${e.javaClass.simpleName}. Hata kaydına bak.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Composable
+    private fun LogDialog(onClose: () -> Unit) {
+        var text by remember { mutableStateOf(CrashLog.read(this)) }
+        AlertDialog(
+            onDismissRequest = onClose,
+            title = { Text("Hata kaydı") },
+            text = {
+                androidx.compose.foundation.rememberScrollState().let { sc ->
+                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(sc)) {
+                        Text(text.ifBlank { "Kayıt yok." }, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        val cm = getSystemService(android.content.ClipboardManager::class.java)
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Klon hata kaydı", text))
+                        Toast.makeText(this@MainActivity, "Kopyalandı", Toast.LENGTH_SHORT).show()
+                    }) { Text("Kopyala") }
+                    TextButton(onClick = {
+                        startActivity(Intent.createChooser(
+                            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
+                            "Hata kaydını paylaş"))
+                    }) { Text("Paylaş") }
+                    TextButton(onClick = { CrashLog.clear(this@MainActivity); text = "" }) { Text("Temizle") }
+                }
+            },
+            dismissButton = { TextButton(onClick = onClose) { Text("Kapat") } }
+        )
     }
 
     // ---- Klon profilinin içindeki kopya ----
