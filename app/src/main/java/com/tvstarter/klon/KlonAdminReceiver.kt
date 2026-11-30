@@ -21,7 +21,7 @@ class KlonAdminReceiver : DeviceAdminReceiver() {
             addCategory(Intent.CATEGORY_DEFAULT)
             addDataScheme("package")
         }
-        dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS)
+        dpm.addCrossProfileIntentFilter(admin, filter, DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED)
 
         context.packageManager.setComponentEnabledSetting(
             ComponentName(context, CloneRequestActivity::class.java),
