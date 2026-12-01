@@ -262,7 +262,19 @@ class MainActivity : ComponentActivity() {
             title = { Text("Emin misin?") },
             text = { Text("Klon alanı ve içindeki tüm uygulama verileri silinecek.") },
             confirmButton = {
-                TextButton(onClick = { Klon.dpm(this).wipeData(0) }) { Text("Sil") }
+                TextButton(onClick = {
+                    try {
+                        Klon.dpm(this).wipeData(0)
+                    } catch (e: Throwable) {
+                        CrashLog.log(this, "Klon alanı silinemedi", e)
+                        confirm = false
+                        Toast.makeText(
+                            this,
+                            "Silinemedi. Ayarlar > Hesaplar > İş profilini kaldır yolunu kullan.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }) { Text("Sil") }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Vazgeç") } }
         )
