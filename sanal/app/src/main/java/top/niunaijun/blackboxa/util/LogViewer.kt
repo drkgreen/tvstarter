@@ -16,17 +16,50 @@ object LogViewer {
 
     private fun readLogs(): String =
         try {
-            val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", "4000"))
+            val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", "6000"))
             val lines = p.inputStream.bufferedReader().readLines()
-            val keep = lines.filter { line ->
+
+            // Önemli satırlar: uyarı/hata + kurulumla ilgili satırlar (liste yükleme gürültüsü hariç)
+            val important = lines.filter { line ->
                 val level = levelRegex.find(line)?.groupValues?.get(1)
-                level == "W" || level == "E" || level == "F" ||
-                    line.contains("getVmInstallList") || line.contains("nstall", ignoreCase = true)
+                val noisy = line.contains("getVmInstallList") && level != "E"
+                !noisy && (level == "W" || level == "E" || level == "F" ||
+                    line.contains("nstall", ignoreCase = true))
             }
-            val text = keep.takeLast(300).joinToString("\n")
-            val header = "Cihaz: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, " +
-                "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n\n"
-            (header + text).takeLast(60_000)
+
+            // Uzun hata izlerini kısalt: aynı hatanın ilk 8 "at" satırı kalsın
+            val trimmed = ArrayList<String>()
+            var atRun = 0
+            for (line in important) {
+                val isAt = line.substringAfter("): ", "").trimStart().startsWith("at ")
+                if (isAt) {
+                    atRun++
+                    if (atRun > 8) continue
+                } else {
+                    atRun = 0
+                }
+                trimmed.add(line)
+            }
+
+            // Tekrarlayan satırları birleştir (zaman damgası hariç aynı içerik)
+            val merged = LinkedHashMap<String, Pair<String, Int>>()
+            for (line in trimmed) {
+                val key = if (line.length > 19) line.substring(19) else line
+                val prev = merged.remove(key)
+                merged[key] = Pair(line, (prev?.second ?: 0) + 1)
+            }
+
+            val out = StringBuilder()
+            out.append("Cihaz: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, ")
+                .append("Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n")
+                .append("(en yeni satırlar üstte)\n\n")
+            for ((line, count) in merged.values.reversed()) {
+                out.append(line)
+                if (count > 1) out.append("  (x").append(count).append(")")
+                out.append('\n')
+                if (out.length > 25_000) break
+            }
+            out.toString()
         } catch (e: Throwable) {
             "Günlük okunamadı: $e"
         }
@@ -46,7 +79,7 @@ object LogViewer {
             .setView(scroll)
             .setPositiveButton("Kopyala", null)
             .setNeutralButton("Paylaş", null)
-            .setNegativeButton("Kapat", null)
+            .setNegativeButton("Temizle", null)
             .create()
         dialog.show()
 
@@ -56,7 +89,6 @@ object LogViewer {
             activity.runOnUiThread {
                 current = logs
                 tv.text = logs
-                scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
             }
         }.start()
 
@@ -64,6 +96,14 @@ object LogViewer {
             val cm = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("BlackBox hata kaydı", current))
             Toast.makeText(activity, "Kopyalandı", Toast.LENGTH_SHORT).show()
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+            try {
+                Runtime.getRuntime().exec(arrayOf("logcat", "-c")).waitFor()
+            } catch (_: Throwable) {
+            }
+            current = "Temizlendi. Şimdi klonlamayı tekrar dene, sonra Hata kaydı'nı yeniden aç."
+            tv.text = current
         }
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
             activity.startActivity(
