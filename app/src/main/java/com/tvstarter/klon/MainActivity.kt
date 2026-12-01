@@ -172,14 +172,34 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { pkgText = "com.symbol.scanning.scanningframework" }) {
-                        Text("Tarama çerçevesi")
-                    }
-                    TextButton(onClick = { pkgText = "com.symbol.datawedge" }) { Text("DataWedge") }
+                    TextButton(onClick = { pkgText = "symbol" }) { Text("symbol") }
+                    TextButton(onClick = { pkgText = "zebra" }) { Text("zebra") }
+                    TextButton(onClick = { pkgText = "scan" }) { Text("scan") }
                     Spacer(Modifier.weight(1f))
                     Button(onClick = {
                         if (pkgText.isNotBlank()) send(Klon.ACTION_CLONE, pkgText)
                     }) { Text("Klonla") }
+                }
+                // Yazdığın metni içeren, bu telefonda kurulu paketleri göster (dokununca kutuya yazılır)
+                if (pkgText.length >= 3) {
+                    val pm = packageManager
+                    val matches = remember(pkgText) {
+                        pm.getInstalledApplications(0)
+                            .filter { it.packageName.contains(pkgText, ignoreCase = true) }
+                            .sortedBy { it.packageName }
+                            .take(25)
+                    }
+                    if (matches.isEmpty()) {
+                        Text("Eşleşen paket yok.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    matches.forEach { ai ->
+                        TextButton(onClick = { pkgText = ai.packageName }) {
+                            Text(
+                                ai.packageName + "  (" + pm.getApplicationLabel(ai) + ")",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
                 }
             }
             item {
