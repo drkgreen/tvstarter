@@ -9,9 +9,11 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.provider.Settings
 
 object Klon {
     const val ACTION_CLONE = "com.tvstarter.klon.CLONE"
@@ -86,11 +88,33 @@ object Klon {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP
             )
+            val um = ctx.getSystemService(UserManager::class.java)
             for (r in listOf(
                 UserManager.DISALLOW_INSTALL_APPS,
                 UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
                 UserManager.DISALLOW_UNINSTALL_APPS
-            )) dpm.clearUserRestriction(admin, r)
+            )) {
+                try {
+                    dpm.clearUserRestriction(admin, r)
+                } catch (e: Throwable) {
+                    CrashLog.log(ctx, "Kısıt kaldırılamadı: $r", e)
+                }
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                // Android 8 öncesi: "bilinmeyen kaynaklar" kullanıcı başına bir ayar (Shelter'daki gibi).
+                try {
+                    @Suppress("DEPRECATION")
+                    dpm.setSecureSetting(admin, Settings.Secure.INSTALL_NON_MARKET_APPS, "1")
+                } catch (e: Throwable) {
+                    CrashLog.log(ctx, "Bilinmeyen kaynaklar ayarı açılamadı", e)
+                }
+            }
+            CrashLog.log(
+                ctx,
+                "Kısıt durumu: bilinmeyenKaynak=${um.hasUserRestriction(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)}, " +
+                    "kurulum=${um.hasUserRestriction(UserManager.DISALLOW_INSTALL_APPS)}, " +
+                    "kaldırma=${um.hasUserRestriction(UserManager.DISALLOW_UNINSTALL_APPS)}"
+            )
             dpm.setProfileName(admin, "Klon")
             dpm.setProfileEnabled(admin)
             CrashLog.log(ctx, "Profil ayarları uygulandı")

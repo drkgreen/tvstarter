@@ -14,6 +14,8 @@ class CloneRequestActivity : Activity() {
         CrashLog.log(this, "Alındı: ${intent.action} $pkg (profil sahibi=${Klon.isInsideProfile(this)})")
         try {
             if (pkg != null && pkg != packageName && Klon.isInsideProfile(this)) {
+                // Kurulumdan hemen önce izin/kısıt ayarlarını tazele.
+                Klon.enforceProfile(this)
                 when (intent.action) {
                     Klon.ACTION_CLONE -> clone(pkg)
                     Klon.ACTION_REMOVE -> remove(pkg)
