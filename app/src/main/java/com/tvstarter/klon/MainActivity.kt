@@ -159,6 +159,30 @@ class MainActivity : ComponentActivity() {
                 }
             }
             item {
+                var pkgText by remember { mutableStateOf("") }
+                Spacer(Modifier.height(16.dp))
+                Text("Paket adıyla klonla", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Ekranı olmayan sistem uygulamaları listede çıkmaz; paket adını yazarak klonla.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = pkgText, onValueChange = { pkgText = it.trim() },
+                    label = { Text("Paket adı") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { pkgText = "com.symbol.scanning.scanningframework" }) {
+                        Text("Tarama çerçevesi")
+                    }
+                    TextButton(onClick = { pkgText = "com.symbol.datawedge" }) { Text("DataWedge") }
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = {
+                        if (pkgText.isNotBlank()) send(Klon.ACTION_CLONE, pkgText)
+                    }) { Text("Klonla") }
+                }
+            }
+            item {
                 Spacer(Modifier.height(16.dp))
                 Text("Klonlanabilir", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(
