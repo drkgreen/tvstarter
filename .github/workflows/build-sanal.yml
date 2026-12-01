@@ -1,0 +1,36 @@
+name: Sanal klonlayıcı APK
+
+on:
+  push:
+    branches: [ccr-37d7026c-ankbhn]
+    paths: ['sanal/**', '.github/workflows/build-sanal.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: SDK ve NDK bileşenlerini kur
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.13846066"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Debug APK derle
+        run: gradle -p sanal :app:assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sanal-apk
+          path: sanal/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
