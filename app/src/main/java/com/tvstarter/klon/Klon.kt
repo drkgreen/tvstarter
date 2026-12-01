@@ -30,7 +30,9 @@ object Klon {
      */
     fun workProfile(ctx: Context): UserHandle? {
         val la = ctx.getSystemService(LauncherApps::class.java)
-        return la.profiles.firstOrNull {
+        // getProfiles() Android 8+; UserManager.getUserProfiles() Android 5+ (7.x'te de çalışır)
+        val profiles = ctx.getSystemService(UserManager::class.java).userProfiles
+        return profiles.firstOrNull {
             it != Process.myUserHandle() && la.getActivityList(ctx.packageName, it).isNotEmpty()
         }
     }
