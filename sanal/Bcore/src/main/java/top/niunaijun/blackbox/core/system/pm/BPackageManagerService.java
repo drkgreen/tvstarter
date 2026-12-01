@@ -695,7 +695,7 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
             result.packageName = aPackage.packageName;
 
             if (option.isFlag(InstallOption.FLAG_SYSTEM)) {
-                aPackage.applicationInfo = BlackBoxCore.getPackageManager().getPackageInfo(aPackage.packageName, 0).applicationInfo;
+                top.niunaijun.blackbox.utils.compat.PackageParserCompat.setApplicationInfo(aPackage, BlackBoxCore.getPackageManager().getPackageInfo(aPackage.packageName, 0).applicationInfo);
             }
             BPackageSettings bPackageSettings = mSettings.getPackageLPw(aPackage.packageName, aPackage, option);
 

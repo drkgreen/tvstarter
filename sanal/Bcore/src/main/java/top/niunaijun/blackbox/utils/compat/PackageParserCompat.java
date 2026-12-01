@@ -65,4 +65,18 @@ public class PackageParserCompat {
             BRPackageParser.get(parser).collectCertificates(p, flags);
         }
     }
+
+    /**
+     * Android 7.x'te PackageParser.Package.applicationInfo "final" alandır; doğrudan atama
+     * IllegalAccessError verir. Yansıma ile yazılır.
+     */
+    public static void setApplicationInfo(Package p, android.content.pm.ApplicationInfo ai) {
+        try {
+            java.lang.reflect.Field f = p.getClass().getDeclaredField("applicationInfo");
+            f.setAccessible(true);
+            f.set(p, ai);
+        } catch (Throwable t) {
+            throw new RuntimeException("applicationInfo yazılamadı", t);
+        }
+    }
 }

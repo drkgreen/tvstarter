@@ -290,8 +290,8 @@ public class PackageManagerCompat {
         }
         String sourceDir = p.baseCodePath;
         if (p.applicationInfo == null) {
-            p.applicationInfo = BlackBoxCore.getPackageManager()
-                    .getPackageArchiveInfo(sourceDir, 0).applicationInfo;
+            top.niunaijun.blackbox.utils.compat.PackageParserCompat.setApplicationInfo(p, BlackBoxCore.getPackageManager()
+                    .getPackageArchiveInfo(sourceDir, 0).applicationInfo);
         }
         ApplicationInfo ai = new ApplicationInfo(p.applicationInfo);
         if ((flags & PackageManager.GET_META_DATA) != 0) {

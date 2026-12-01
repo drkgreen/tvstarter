@@ -239,7 +239,7 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
         if (aPackage == null) {
             throw new RuntimeException("parser apk error.");
         }
-        aPackage.applicationInfo = BlackBoxCore.getPackageManager().getPackageInfo(aPackage.packageName, 0).applicationInfo;
+        top.niunaijun.blackbox.utils.compat.PackageParserCompat.setApplicationInfo(aPackage, BlackBoxCore.getPackageManager().getPackageInfo(aPackage.packageName, 0).applicationInfo);
         return getPackageLPw(aPackage.packageName, aPackage, option);
     }
 
