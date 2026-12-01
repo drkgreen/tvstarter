@@ -1,13 +1,16 @@
 package com.tvstarter.klon
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.os.Process
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.system.exitProcess
 
 /** Uygulama içi hata kaydı: yakalanmayan çökmeleri ve elle bildirilen hataları dosyaya yazar. */
 object CrashLog {
@@ -20,8 +23,22 @@ object CrashLog {
         val app = ctx.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { write(app, "ÇÖKME (${thread.name})", error) }
-            previous?.uncaughtException(thread, error)
+            val text = runCatching { write(app, "ÇÖKME (${thread.name})", error) }.getOrNull()
+            // Çökme ekranını ayrı süreçte aç; böylece uygulama açılışta çökse bile hata görülebilir.
+            val shown = runCatching {
+                app.startActivity(
+                    Intent(app, CrashActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        .putExtra("trace", (text ?: error.stackTraceToString()).takeLast(30_000))
+                )
+            }.isSuccess
+            if (shown) {
+                Thread.sleep(300)
+                Process.killProcess(Process.myPid())
+                exitProcess(10)
+            } else {
+                previous?.uncaughtException(thread, error)
+            }
         }
     }
 
@@ -37,7 +54,7 @@ object CrashLog {
     }
 
     @Synchronized
-    private fun write(ctx: Context, message: String, error: Throwable?) {
+    private fun write(ctx: Context, message: String, error: Throwable?): String {
         val f = file(ctx)
         if (f.exists() && f.length() > MAX_BYTES) f.delete()
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
@@ -52,5 +69,6 @@ object CrashLog {
             sb.append(sw).append('\n')
         }
         f.appendText(sb.toString())
+        return sb.toString()
     }
 }

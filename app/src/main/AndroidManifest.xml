@@ -66,6 +66,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- Çökme ekranı: ayrı süreçte, ana uygulama çökse bile açılır -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":crash"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
         <!-- Klon profilinde APK kurulumu/kaldırma işlemini yürütür ve sonucu bekler -->
         <activity
             android:name=".InstallActivity"
