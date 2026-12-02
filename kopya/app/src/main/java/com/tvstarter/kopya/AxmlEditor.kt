@@ -219,7 +219,8 @@ class AxmlEditor(private val data: ByteArray) {
         pool.putInt(4, newPoolSize)
         pool.putInt(8, totalCount)
         pool.putInt(20, newStringsStart)
-        pool.position(poolHeaderSize)
+        // Android 7'de ByteBuffer.position(int) kovaryant sürümü yok; Buffer üzerinden çağır
+        (pool as java.nio.Buffer).position(poolHeaderSize)
         for (i in 0 until stringCount) pool.putInt(buf.getInt(poolOffset + poolHeaderSize + i * 4))
         for (o in newOffsets) pool.putInt(o)
         pool.put(origData)
